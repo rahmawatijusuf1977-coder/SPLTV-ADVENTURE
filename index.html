@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPLTV Adventure: Temukan Kode Rahasia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;600&display=swap');
+
+        :root {
+            --primary: #1e1b4b; /* indigo-950 */
+            --secondary: #312e81; /* indigo-900 */
+            --accent: #fbbf24; /* amber-400 */
+            --text-glow: 0 0 10px rgba(251, 191, 36, 0.8);
+        }
+
+        body {
+            margin: 0;
+            background-color: #0f172a; /* slate-900 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            color: white;
+        }
+
+        /* Game Container with 16:9 Aspect Ratio Lock */
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 1200px;
+            aspect-ratio: 16 / 9;
+            background: radial-gradient(circle at center, var(--secondary) 0%, var(--primary) 100%);
+            border: 4px solid #4f46e5;
+            border-radius: 1rem;
+            box-shadow: 0 0 40px rgba(79, 70, 229, 0.5), inset 0 0 50px rgba(0,0,0,0.8);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .font-tech {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .text-glow {
+            text-shadow: var(--text-glow);
+        }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes zoomIn { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            50% { transform: translateX(10px); }
+            75% { transform: translateX(-10px); }
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(251, 191, 36, 0.5); }
+            50% { box-shadow: 0 0 30px rgba(251, 191, 36, 1); }
+        }
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(720deg); }
+        }
+
+        .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        .animate-zoom-in { animation: zoomIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        .animate-slide-up { animation: slideUp 0.5s ease-out forwards; }
+        .animate-shake { animation: shake 0.4s ease-in-out; }
+        
+        .btn-game {
+            background: linear-gradient(135deg, #4f46e5, #4338ca);
+            border: 2px solid #818cf8;
+            color: white;
+            font-weight: bold;
+            border-radius: 0.75rem;
+            padding: 1rem 2rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .btn-game:hover {
+            transform: scale(1.05);
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.6);
+        }
+
+        .btn-game:active {
+            transform: scale(0.95);
+        }
+
+        .btn-option {
+            background: rgba(30, 41, 59, 0.8);
+            border: 2px solid #475569;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            font-size: 1.25rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 100%;
+            text-align: left;
+            display: flex;
+            align-items: center;
+        }
+
+        .btn-option:hover {
+            background: rgba(51, 65, 85, 0.9);
+            border-color: #94a3b8;
+            transform: translateX(10px);
+        }
+
+        /* Match Game Styles */
+        .match-item {
+            background: rgba(30, 41, 59, 0.8);
+            border: 2px solid #4f46e5;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        .match-item.selected {
+            background: #4f46e5;
+            border-color: #fbbf24;
+            box-shadow: 0 0 15px rgba(251, 191, 36, 0.5);
+        }
+        .match-item.matched {
+            background: #166534; /* green-800 */
+            border-color: #22c55e;
+            color: #bbf7d0;
+            cursor: default;
+            opacity: 0.8;
+        }
+
+        /* Confetti piece */
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 20px;
+            background-color: #f00;
+            top: -20px;
+            z-index: 50;
+        }
+
+        /* UI Overlays */
+        #hud {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            pointer-events: none; /* Let clicks pass through */
+        }
+        
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 1rem;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-wrapper">
+        <!-- Heads Up Display (Score, Level) -->
+        <div id="hud" class="hidden animate-slide-up">
+            <div class="glass-panel px-4 py-2 font-tech text-xl text-amber-400 font-bold flex items-center gap-2">
+                <span>⭐ SKOR:</span> <span id="score-display">0</span>
+            </div>
+            <div class="glass-panel px-4 py-2 font-tech text-xl text-blue-300 font-bold">
+                LEVEL <span id="level-display">1</span>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div id="screen-container" class="w-full h-full flex flex-col items-center justify-center p-8 relative z-0">
+            <!-- Content injected via JS -->
+        </div>
+
+        <!-- Feedback Overlay (Correct/Wrong messages) -->
+        <div id="feedback-overlay" class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-0 z-40 transition-opacity duration-300">
+            <div id="feedback-message" class="text-6xl font-tech font-bold text-glow drop-shadow-2xl transform scale-50 transition-transform duration-300">
+                BENAR!
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- GAME STATE ---
+        const state = {
+            currentLevel: 0, // 0 = Start, 1-5 = Levels, 6 = Win
+            score: 0,
+            keys: 0,
+            levelStartTime: 0,
+            questionTimer: null,
+            totalCorrect: 0,
+            matchSelections: { left: null, right: null },
+            matchedCount: 0,
+            escapeRoomProgress: 0
+        };
+
+        const config = {
+            pointsPerCorrect: 100,
+            pointsFastBonus: 50,
+            fastTimeLimitMs: 10000,
+            allCorrectBonus: 300
+        };
+
+        // --- AUDIO ENGINE (Tone.js) ---
+        let synth, polySynth, noiseSynth;
+        let audioInitialized = false;
+
+        function initAudio() {
+            if (audioInitialized) return;
+            
+            // Basic synth for UI clicks
+            synth = new Tone.Synth({
+                oscillator: { type: "square" },
+                envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 }
+            }).toDestination();
+            synth.volume.value = -10;
+
+            // PolySynth for chords (Win/Correct)
+            polySynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "triangle" },
+                envelope: { attack: 0.05, decay: 0.2, sustain: 0.2, release: 1 }
+            }).toDestination();
+            polySynth.volume.value = -8;
+
+            // Noise for wrong buzzer
+            noiseSynth = new Tone.NoiseSynth({
+                noise: { type: "brown" },
+                envelope: { attack: 0.01, decay: 0.3, sustain: 0.1, release: 0.5 }
+            }).toDestination();
+            noiseSynth.volume.value = -5;
+
+            Tone.start();
+            audioInitialized = true;
+        }
+
+        const sounds = {
+            click: () => { if(audioInitialized) synth.triggerAttackRelease("C6", "16n"); },
+            correct: () => { 
+                if(audioInitialized) {
+                    const now = Tone.now();
+                    polySynth.triggerAttackRelease(["C5", "E5", "G5"], "8n", now);
+                }
+            },
+            wrong: () => { if(audioInitialized) noiseSynth.triggerAttackRelease("4n"); },
+            winLevel: () => {
+                if(audioInitialized) {
+                    const now = Tone.now();
+                    polySynth.triggerAttackRelease("C4", "8n", now);
+                    polySynth.triggerAttackRelease("E4", "8n", now + 0.15);
+                    polySynth.triggerAttackRelease(["G4", "C5"], "2n", now + 0.3);
+                }
+            },
+            victory: () => {
+                if(audioInitialized) {
+                    const now = Tone.now();
+                    const notes = ["C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5"];
+                    notes.forEach((note, i) => {
+                        polySynth.triggerAttackRelease(note, "16n", now + (i * 0.1));
+                    });
+                    polySynth.triggerAttackRelease(["C5", "E5", "G5"], "1m", now + 0.8);
+                }
+            }
+        };
+
+        // --- DOM ELEMENTS ---
+        const container = document.getElementById('screen-container');
+        const hud = document.getElementById('hud');
+        const scoreDisplay = document.getElementById('score-display');
+        const levelDisplay = document.getElementById('level-display');
+        const feedbackOverlay = document.getElementById('feedback-overlay');
+        const feedbackMessage = document.getElementById('feedback-message');
+
+        // --- UTILITY FUNCTIONS ---
+        function updateHUD() {
+            scoreDisplay.innerText = state.score;
+            levelDisplay.innerText = state.currentLevel > 5 ? "MAX" : state.currentLevel;
+        }
+
+        function calculateScore(isCorrect) {
+            if (!isCorrect) return 0;
+            
+            let points = config.pointsPerCorrect;
+            const timeTaken = Date.now() - state.levelStartTime;
+            
+            if (timeTaken < config.fastTimeLimitMs) {
+                points += config.pointsFastBonus;
+            }
+            return points;
+        }
+
+        function showFeedback(isCorrect, customMessage = null) {
+            feedbackOverlay.classList.remove('opacity-0');
+            feedbackMessage.classList.remove('scale-50');
+            feedbackMessage.classList.add('scale-100');
+            
+            if (isCorrect) {
+                feedbackMessage.innerText = customMessage || "+ Poin!";
+                feedbackMessage.className = "text-6xl font-tech font-bold text-green-400 drop-shadow-[0_0_15px_rgba(74,222,128,0.8)] transition-transform duration-300 scale-100";
+                sounds.correct();
+                createConfetti(20);
+            } else {
+                feedbackMessage.innerText = customMessage || "COBA LAGI!";
+                feedbackMessage.className = "text-6xl font-tech font-bold text-red-500 drop-shadow-[0_0_15px_rgba(239,68,68,0.8)] transition-transform duration-300 scale-100 animate-shake";
+                sounds.wrong();
+                container.classList.add('animate-shake');
+                setTimeout(() => container.classList.remove('animate-shake'), 400);
+            }
+
+            setTimeout(() => {
+                feedbackOverlay.classList.add('opacity-0');
+                feedbackMessage.classList.remove('scale-100');
+                feedbackMessage.classList.add('scale-50');
+            }, 1500);
+        }
+
+        function createConfetti(amount = 50) {
+            const colors = ['#fbbf24', '#f87171', '#60a5fa', '#34d399', '#c084fc'];
+            for (let i = 0; i < amount; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.animation = `fall ${Math.random() * 2 + 2}s linear forwards`;
+                document.body.appendChild(conf);
+                
+                setTimeout(() => conf.remove(), 4000);
+            }
+        }
+
+        function advanceLevel() {
+            state.currentLevel++;
+            renderScreen();
+        }
+
+        // --- LEVEL RENDERING LOGIC ---
+        function renderScreen() {
+            container.innerHTML = ''; // Clear current
+            updateHUD();
+            state.levelStartTime = Date.now(); // Reset timer for speed bonus
+
+            switch (state.currentLevel) {
+                case 0:
+                    hud.classList.add('hidden');
+                    container.innerHTML = `
+                        <div class="text-center animate-zoom-in flex flex-col items-center">
+                            <div class="text-8xl mb-4 animate-bounce">🔐</div>
+                            <h1 class="text-5xl md:text-7xl font-tech font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-amber-300 text-glow mb-2 text-center leading-tight">
+                                SPLTV ADVENTURE
+                            </h1>
+                            <h2 class="text-2xl md:text-3xl text-blue-200 mb-12 font-light tracking-widest">Temukan Kode Rahasia</h2>
+                            <button id="btn-start" class="btn-game text-2xl px-12 py-4 flex items-center gap-3">
+                                <span class="text-3xl">▶</span> MULAI GAME
+                            </button>
+                        </div>
+                    `;
+                    document.getElementById('btn-start').addEventListener('click', () => {
+                        initAudio();
+                        sounds.click();
+                        container.classList.add('opacity-0', 'transition-opacity', 'duration-500');
+                        setTimeout(() => {
+                            container.classList.remove('opacity-0');
+                            hud.classList.remove('hidden');
+                            advanceLevel();
+                        }, 500);
+                    });
+                    break;
+
+                case 1:
+                    container.innerHTML = `
+                        <div class="w-full max-w-3xl glass-panel p-8 animate-fade-in flex flex-col items-center">
+                            <h2 class="text-3xl font-tech text-amber-400 mb-6 text-center">Level 1: Tebak Variabel</h2>
+                            
+                            <div class="flex justify-center gap-6 mb-8 w-full">
+                                <div class="w-24 h-24 bg-blue-900 border-2 border-blue-400 rounded-lg flex items-center justify-center text-4xl font-bold font-tech shadow-[0_0_15px_rgba(96,165,250,0.5)]">x</div>
+                                <div class="w-24 h-24 bg-purple-900 border-2 border-purple-400 rounded-lg flex items-center justify-center text-4xl font-bold font-tech shadow-[0_0_15px_rgba(192,132,252,0.5)]">y</div>
+                                <div class="w-24 h-24 bg-emerald-900 border-2 border-emerald-400 rounded-lg flex items-center justify-center text-4xl font-bold font-tech shadow-[0_0_15px_rgba(52,211,153,0.5)]">z</div>
+                            </div>
+
+                            <p class="text-2xl mb-6 text-center">SPLTV (Sistem Persamaan Linear Tiga Variabel) memiliki ...</p>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
+                                <button class="btn-option group" data-answer="false"><span class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center mr-4 group-hover:bg-blue-500">A</span> 1 Variabel</button>
+                                <button class="btn-option group" data-answer="false"><span class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center mr-4 group-hover:bg-blue-500">B</span> 2 Variabel</button>
+                                <button class="btn-option group" data-answer="true"><span class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center mr-4 group-hover:bg-blue-500">C</span> 3 Variabel</button>
+                                <button class="btn-option group" data-answer="false"><span class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center mr-4 group-hover:bg-blue-500">D</span> 4 Variabel</button>
+                            </div>
+                        </div>
+                    `;
+
+                    document.querySelectorAll('.btn-option').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            sounds.click();
+                            const isCorrect = e.currentTarget.dataset.answer === "true";
+                            if (isCorrect) {
+                                state.score += calculateScore(true);
+                                state.totalCorrect++;
+                                showFeedback(true, "+ Poin!");
+                                setTimeout(() => advanceLevel(), 1500);
+                            } else {
+                                showFeedback(false);
+                            }
+                        });
+                    });
+                    break;
+
+                case 2:
+                    state.matchSelections = { left: null, right: null };
+                    state.matchedCount = 0;
+                    
+                    container.innerHTML = `
+                        <div class="w-full max-w-4xl glass-panel p-8 animate-fade-in flex flex-col items-center">
+                            <h2 class="text-3xl font-tech text-amber-400 mb-2 text-center">Level 2: Drag and Match</h2>
+                            <p class="text-gray-300 mb-8 text-center">Pilih variabel di sebelah kiri, lalu pilih pasangannya di sebelah kanan.</p>
+                            
+                            <div class="flex justify-between w-full gap-8">
+                                <!-- Left Column -->
+                                <div class="flex flex-col gap-4 w-1/2" id="match-left">
+                                    <div class="match-item left-item" data-id="x" data-match="pensil">Variabel x</div>
+                                    <div class="match-item left-item" data-id="y" data-match="buku">Variabel y</div>
+                                    <div class="match-item left-item" data-id="z" data-match="penghapus">Variabel z</div>
+                                </div>
+                                
+                                <!-- Right Column (Shuffled visually) -->
+                                <div class="flex flex-col gap-4 w-1/2" id="match-right">
+                                    <div class="match-item right-item" data-id="buku">Harga Buku</div>
+                                    <div class="match-item right-item" data-id="penghapus">Harga Penghapus</div>
+                                    <div class="match-item right-item" data-id="pensil">Harga Pensil</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+
+                    const handleMatchClick = (side, element) => {
+                        if (element.classList.contains('matched')) return;
+                        sounds.click();
+
+                        // Deselect others on the same side
+                        document.querySelectorAll(`.${side}-item`).forEach(el => el.classList.remove('selected'));
+                        
+                        // Select current
+                        element.classList.add('selected');
+                        state.matchSelections[side] = element;
+
+                        // Check match if both selected
+                        if (state.matchSelections.left && state.matchSelections.right) {
+                            const leftId = state.matchSelections.left.dataset.match;
+                            const rightId = state.matchSelections.right.dataset.id;
+
+                            if (leftId === rightId) {
+                                // Match!
+                                sounds.correct();
+                                state.matchSelections.left.classList.replace('selected', 'matched');
+                                state.matchSelections.right.classList.replace('selected', 'matched');
+                                state.matchedCount++;
+                                
+                                // Check if level complete
+                                if (state.matchedCount === 3) {
+                                    state.score += 150; // Bonus
+                                    state.totalCorrect++;
+                                    showFeedback(true, "PERFECT MATCH! +150");
+                                    setTimeout(() => advanceLevel(), 2000);
+                                }
+                            } else {
+                                // Mismatch
+                                showFeedback(false, "SALAH PASANG");
+                                state.matchSelections.left.classList.remove('selected');
+                                state.matchSelections.right.classList.remove('selected');
+                            }
+                            // Reset selections
+                            state.matchSelections = { left: null, right: null };
+                        }
+                    };
+
+                    document.querySelectorAll('.left-item').forEach(el => 
+                        el.addEventListener('click', () => handleMatchClick('left', el)));
+                    document.querySelectorAll('.right-item').forEach(el => 
+                        el.addEventListener('click', () => handleMatchClick('right', el)));
+                    break;
+
+                case 3:
+                    container.innerHTML = `
+                        <div class="w-full max-w-3xl glass-panel p-8 animate-slide-up flex flex-col items-center">
+                            <h2 class="text-3xl font-tech text-amber-400 mb-6 text-center">Level 3: Pecahkan Misteri</h2>
+                            
+                            <div class="bg-slate-800 p-6 rounded-xl border-l-4 border-amber-400 mb-8 w-full font-mono text-xl md:text-2xl flex flex-col gap-3 shadow-inner text-center">
+                                <div>x + y + z = 12</div>
+                                <div>2x + y + z = 16</div>
+                                <div>x + 2y + z = 15</div>
+                            </div>
+
+                            <p class="text-2xl mb-6 text-center font-bold">Berapa nilai x?</p>
+                            
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 w-full">
+                                <button class="btn-game" data-answer="false">2</button>
+                                <button class="btn-game" data-answer="false">3</button>
+                                <button class="btn-game" data-answer="true">4</button>
+                                <button class="btn-game" data-answer="false">5</button>
+                            </div>
+                        </div>
+                    `;
+
+                    document.querySelectorAll('#screen-container .btn-game').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            sounds.click();
+                            if (e.currentTarget.dataset.answer === "true") {
+                                state.score += calculateScore(true);
+                                state.totalCorrect++;
+                                
+                                // Show key animation before advancing
+                                container.innerHTML = `
+                                    <div class="flex flex-col items-center justify-center animate-zoom-in">
+                                        <div class="text-8xl mb-4 pulseGlow" style="animation: pulseGlow 2s infinite">🔑</div>
+                                        <h2 class="text-3xl font-tech text-amber-400">KUNCI DITEMUKAN!</h2>
+                                    </div>
+                                `;
+                                sounds.winLevel();
+                                setTimeout(() => advanceLevel(), 2000);
+                            } else {
+                                showFeedback(false);
+                            }
+                        });
+                    });
+                    break;
+
+                case 4:
+                    state.escapeRoomProgress = 0;
+                    const l4Questions = [
+                        { q: "Jika x + y = 10 dan x = 4, maka y = ?", a: ["4", "5", "6", "7"], c: "6" },
+                        { q: "Jika y + z = 15 dan y = 6, maka z = ?", a: ["7", "8", "9", "10"], c: "9" },
+                        { q: "Dari jawaban sebelumnya (x=4, y=6, z=9).<br>Berapa nilai x + y + z ?", a: ["18", "19", "20", "21"], c: "19" }
+                    ];
+
+                    const renderL4Question = () => {
+                        if (state.escapeRoomProgress >= 3) {
+                            // Door Opens
+                            container.innerHTML = `
+                                <div class="flex flex-col items-center justify-center animate-zoom-in">
+                                    <div class="text-9xl mb-4 animate-slide-up" style="transform-origin: left; animation: openDoor 2s forwards;">🚪</div>
+                                    <h2 class="text-4xl font-tech text-green-400 text-glow">PINTU TERBUKA!</h2>
+                                    <style>
+                                        @keyframes openDoor { 
+                                            0% { transform: perspective(500px) rotateY(0deg); } 
+                                            100% { transform: perspective(500px) rotateY(-90deg); opacity: 0; } 
+                                        }
+                                    </style>
+                                </div>
+                            `;
+                            sounds.winLevel();
+                            setTimeout(() => advanceLevel(), 2500);
+                            return;
+                        }
+
+                        const currentQ = l4Questions[state.escapeRoomProgress];
+                        const locksHTML = [0,1,2].map(i => 
+                            `<span class="text-4xl transition-all duration-300 ${i < state.escapeRoomProgress ? 'text-green-400 drop-shadow-[0_0_8px_rgba(74,222,128,1)] transform scale-110' : 'text-gray-500'}">
+                                ${i < state.escapeRoomProgress ? '🔓' : '🔒'}
+                            </span>`
+                        ).join('');
+
+                        container.innerHTML = `
+                            <div class="w-full max-w-3xl glass-panel p-8 animate-fade-in flex flex-col items-center">
+                                <h2 class="text-3xl font-tech text-amber-400 mb-4 text-center">Level 4: Escape Room</h2>
+                                <div class="flex gap-4 mb-8 bg-slate-900 px-6 py-3 rounded-full border border-slate-700">
+                                    ${locksHTML}
+                                </div>
+                                
+                                <p class="text-2xl mb-8 text-center bg-blue-900/50 p-4 rounded-lg w-full border border-blue-500/30">${currentQ.q}</p>
+                                
+                                <div class="grid grid-cols-2 gap-4 w-full">
+                                    ${currentQ.a.map(opt => `
+                                        <button class="btn-game l4-btn" data-val="${opt}">${opt}</button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `;
+
+                        document.querySelectorAll('.l4-btn').forEach(btn => {
+                            btn.addEventListener('click', (e) => {
+                                sounds.click();
+                                if (e.currentTarget.dataset.val === currentQ.c) {
+                                    state.escapeRoomProgress++;
+                                    state.score += 50; // Mini points
+                                    sounds.correct();
+                                    renderL4Question(); // Re-render next question or door
+                                } else {
+                                    showFeedback(false, "AKSES DITOLAK");
+                                }
+                            });
+                        });
+                    };
+                    
+                    renderL4Question();
+                    break;
+
+                case 5:
+                    container.innerHTML = `
+                        <div class="w-full max-w-4xl glass-panel p-8 animate-slide-up flex flex-col items-center border-4 border-red-500/50 relative overflow-hidden">
+                            <div class="absolute top-0 left-0 w-full h-1 bg-red-500 animate-pulse"></div>
+                            
+                            <h2 class="text-4xl font-tech text-red-400 mb-2 text-center text-glow flex items-center gap-3">
+                                <span>⚠️</span> BOSS LEVEL <span>⚠️</span>
+                            </h2>
+                            <p class="text-gray-300 mb-6">Pecahkan masalah di Toko Sembako!</p>
+                            
+                            <div class="bg-slate-800 p-6 rounded-xl border-2 border-red-900 mb-8 w-full text-lg md:text-xl flex flex-col gap-3">
+                                <p>Toko menjual 🍞 Roti (x), 🥛 Susu (y), dan 🥚 Telur (z).</p>
+                                <ul class="list-disc pl-6 text-blue-200 mt-2 space-y-2 font-mono">
+                                    <li>x + y + z = 10.000</li>
+                                    <li>2x + y + z = 13.000</li>
+                                    <li>x + 2y + z = 15.000</li>
+                                </ul>
+                            </div>
+
+                            <p class="text-2xl mb-6 text-center font-bold text-amber-300">Berapa harga 1 Susu (y)?</p>
+                            
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 w-full">
+                                <button class="btn-game boss-btn" data-answer="false">Rp 2.000</button>
+                                <button class="btn-game boss-btn" data-answer="false">Rp 3.000</button>
+                                <button class="btn-game boss-btn" data-answer="false">Rp 4.000</button>
+                                <button class="btn-game boss-btn" data-answer="true">Rp 5.000</button>
+                            </div>
+                        </div>
+                    `;
+
+                    document.querySelectorAll('.boss-btn').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            sounds.click();
+                            if (e.currentTarget.dataset.answer === "true") {
+                                state.score += calculateScore(true);
+                                state.totalCorrect++;
+                                if(state.totalCorrect >= 5) {
+                                    state.score += config.allCorrectBonus; // All correct bonus
+                                }
+                                showFeedback(true, "BOSS DIKALAHKAN!");
+                                createConfetti(50);
+                                setTimeout(() => advanceLevel(), 2500);
+                            } else {
+                                showFeedback(false, "HITUNG LAGI!");
+                            }
+                        });
+                    });
+                    break;
+
+                case 6:
+                    hud.classList.add('hidden');
+                    sounds.victory();
+                    createConfetti(100);
+                    
+                    // Determine Badge
+                    let badge = { icon: '🥉', title: 'Bronze Explorer', color: 'text-orange-400' };
+                    if (state.score >= 2000) badge = { icon: '🏆', title: 'MASTER SPLTV', color: 'text-amber-400' };
+                    else if (state.score >= 1500) badge = { icon: '🥇', title: 'Gold Solver', color: 'text-yellow-400' };
+                    else if (state.score >= 1000) badge = { icon: '🥈', title: 'Silver Agent', color: 'text-gray-300' };
+
+                    container.innerHTML = `
+                        <div class="text-center animate-zoom-in flex flex-col items-center bg-slate-900/80 p-12 rounded-3xl border-4 border-amber-500 shadow-[0_0_50px_rgba(245,158,11,0.4)] backdrop-blur-md">
+                            <h1 class="text-5xl md:text-6xl font-tech font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-amber-500 text-glow mb-6">
+                                MISI SELESAI!
+                            </h1>
+                            
+                            <div class="text-8xl mb-6 animate-bounce" style="animation-duration: 2s">${badge.icon}</div>
+                            
+                            <h2 class="text-3xl font-tech ${badge.color} mb-2 uppercase tracking-widest">${badge.title}</h2>
+                            
+                            <div class="bg-black/50 rounded-lg px-8 py-4 mb-8 border border-white/10">
+                                <p class="text-xl text-gray-300 mb-1">Total Skor Akhir</p>
+                                <p class="text-5xl font-tech font-bold text-white">${state.score}</p>
+                            </div>
+                            
+                            <button id="btn-restart" class="btn-game px-8 py-3 bg-gradient-to-r from-slate-600 to-slate-500 border-slate-400 hover:from-slate-500 hover:to-slate-400">
+                                ↺ MAIN LAGI
+                            </button>
+                        </div>
+                    `;
+
+                    // Continuous Confetti
+                    const confettiInterval = setInterval(() => createConfetti(5), 1000);
+
+                    document.getElementById('btn-restart').addEventListener('click', () => {
+                        sounds.click();
+                        clearInterval(confettiInterval);
+                        state.currentLevel = 0;
+                        state.score = 0;
+                        state.totalCorrect = 0;
+                        container.classList.add('opacity-0');
+                        setTimeout(() => {
+                            container.classList.remove('opacity-0');
+                            renderScreen();
+                        }, 500);
+                    });
+                    break;
+            }
+        }
+
+        // --- INITIALIZATION ---
+        // Start by rendering Screen 0
+        renderScreen();
+
+    </script>
+</body>
+</html>
